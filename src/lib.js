@@ -13,4 +13,11 @@ export const hue = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 3
 export const coffeeOn = (s, dev = false) =>
   dev || [s.upiId, s.razorpayUrl, s.stripeUrl, s.paypalMe, s.buyMeACoffeeUrl].some(Boolean);
 
+// UPI payment link (what UPI QR codes contain). The UPI ID stays unescaped: some apps reject "%40".
+export const upiLink = ({ pa, pn = '', am, tn = '' }) => {
+  if (!/^[\w.-]+@[\w.-]+$/.test(pa || '')) return null;
+  const q = [`pa=${pa}`, pn && `pn=${encodeURIComponent(pn)}`, `am=${Number(am).toFixed(2)}`, 'cu=INR', tn && `tn=${encodeURIComponent(tn)}`];
+  return 'upi://pay?' + q.filter(Boolean).join('&');
+};
+
 export const newest = (a, b) => b.data.date - a.data.date;
