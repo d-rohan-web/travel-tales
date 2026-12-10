@@ -19,7 +19,7 @@ collections:
     fields:
       - { label: Title, name: title, widget: string }
       - { label: Date, name: date, widget: datetime, format: "YYYY-MM-DD", date_format: "D MMM YYYY", time_format: false }
-      - { label: Place, name: location, widget: string, required: false, hint: "e.g. Spiti Valley, India" }
+      - { label: Place, name: location, widget: string, required: false, hint: "e.g. Phuket, Thailand" }
       - { label: Cover photo, name: cover, widget: image, required: false }
       - { label: Short summary, name: excerpt, widget: text, hint: "2–3 lines shown on the home page. Also the free teaser for members-only stories." }
       - { label: Members only, name: membersOnly, widget: boolean, default: false, hint: "Only used when Money mode is C (membership)." }

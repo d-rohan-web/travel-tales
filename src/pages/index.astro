@@ -34,7 +34,7 @@ const tabs = [
 
   <div class="wrap">
     <nav class="tabs" aria-label="Filter by type">
-      {tabs.map(([key, name, n]) => (
+      {tabs.filter(([, , n]) => n > 0).map(([key, name, n]) => (
         <a href={`#${key}`} data-tab={key} aria-pressed={key === 'all' ? 'true' : 'false'}>
           {name} <span class="count">{n}</span>
         </a>
