@@ -3,7 +3,7 @@ import { getCollection } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import Card from '../components/Card.astro';
 import settings from '../data/settings.json';
-import { newest } from '../lib.js';
+import { newest, coffeeOn } from '../lib.js';
 
 const [stories, blog, vlogs, books] = await Promise.all([
   getCollection('stories'),
@@ -28,7 +28,7 @@ const tabs = [
     <div class="author">
       {settings.avatar && <img src={settings.avatar} alt="" />}
       <span>by <strong>{settings.author}</strong></span>
-      <button class="btn btn-ghost btn-small" data-support>Buy me a coffee</button>
+      {coffeeOn(settings, import.meta.env.DEV) && <button class="btn btn-ghost btn-small" data-support>Buy me a coffee</button>}
     </div>
   </section>
 

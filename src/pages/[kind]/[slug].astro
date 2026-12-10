@@ -3,7 +3,7 @@ import { getCollection, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Reader from '../../components/Reader.astro';
 import settings from '../../data/settings.json';
-import { fmtDate, readMins, newest } from '../../lib.js';
+import { fmtDate, readMins, newest, coffeeOn } from '../../lib.js';
 
 // Stories and blog posts share this reader page (books and vlogs have their own folders).
 export async function getStaticPaths() {
@@ -61,7 +61,7 @@ const book = mode === 'books' ? (await getCollection('books')).sort(newest)[0] :
         </div>
       </aside>
     )}
-    {!locked && mode !== 'members' && (
+    {!locked && mode !== 'members' && coffeeOn(settings, import.meta.env.DEV) && (
       <p class="tip">Stories like this are free. If one made your day, <button class="link" data-support>buy me a coffee</button>.</p>
     )}
   </article>
