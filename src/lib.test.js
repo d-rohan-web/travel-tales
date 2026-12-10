@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ytId, readMins } from './lib.js';
+import { ytId, readMins, coffeeOn } from './lib.js';
 
 test('ytId', () => {
   const id = 'aBc_12-xYz9';
@@ -13,4 +13,10 @@ test('ytId', () => {
 test('readMins', () => {
   assert.equal(readMins(''), 1);
   assert.equal(readMins('word '.repeat(1000)), 5);
+});
+
+test('coffeeOn', () => {
+  assert.equal(coffeeOn({}), false);
+  assert.equal(coffeeOn({}, true), true);
+  assert.equal(coffeeOn({ paypalMe: 'someone' }), true);
 });

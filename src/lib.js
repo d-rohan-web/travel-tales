@@ -9,4 +9,8 @@ export const ytId = (s = '') => s.trim().match(/(?:v=|youtu\.be\/|embed\/|shorts
 // Stable colour per title, for cards without a photo.
 export const hue = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 
+// Coffee button shows once a payment method is set. On the dev server it always shows (as a preview).
+export const coffeeOn = (s, dev = false) =>
+  dev || [s.upiId, s.razorpayUrl, s.stripeUrl, s.paypalMe, s.buyMeACoffeeUrl].some(Boolean);
+
 export const newest = (a, b) => b.data.date - a.data.date;
