@@ -46,7 +46,7 @@ const ads = settings.adsenseClient && !members; // Option C is ad-free
         {nav.length > 1 && nav.map(([k, label]) => <a href={`/#${k}`}>{label}</a>)}
         {members && settings.membershipUrl
           ? <a class="btn btn-small" href={settings.membershipUrl} target="_blank" rel="noopener">Become a member</a>
-          : <button class="btn btn-small" data-support>Buy me a coffee</button>}
+          : <button class="btn btn-small coffee-btn" data-support aria-label="Buy me a coffee"><span aria-hidden="true">☕</span><span class="label">Buy me a coffee</span></button>}
         <button class="icon-btn" id="theme-toggle" aria-label="Switch light or dark mode">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z" /></svg>
         </button>
