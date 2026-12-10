@@ -10,8 +10,7 @@
   },
   "type": "module",
   "dependencies": {
-    "astro": "^7.5.0",
-    "lottie-web": "^5.13.0"
+    "astro": "^7.5.0"
   },
   "private": true,
   "devDependencies": {
