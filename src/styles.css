@@ -51,7 +51,8 @@ img { max-width: 100%; display: block; }
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--line);
 }
-.logo { font: 700 1.35rem var(--display); text-decoration: none; letter-spacing: -0.01em; }
+.logo { font: 700 1.35rem var(--display); text-decoration: none; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.coffee-btn span[aria-hidden] { font-size: 1rem; line-height: 1; }
 .site-nav { display: flex; align-items: center; gap: 20px; font-size: 0.95rem; }
 .site-nav a:not(.btn) { text-decoration: none; color: var(--muted); transition: color 0.15s; }
 .site-nav a:not(.btn):hover { color: var(--ink); }
@@ -124,7 +125,7 @@ img { max-width: 100%; display: block; }
 .card .body { padding: 18px 20px 22px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
 .badge { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); letter-spacing: 0.06em; }
 .meta { display: flex; flex-wrap: wrap; gap: 4px 8px; font: 500 0.82rem var(--sans); color: var(--muted); }
-.meta span + span::before { content: '·'; margin-right: 8px; opacity: 0.6; }
+.meta span:not(:last-child)::after { content: '·'; margin-left: 8px; opacity: 0.6; }
 .price-tag { color: var(--accent); font-weight: 700; }
 
 .media {
@@ -255,6 +256,7 @@ dialog[open] { animation: pop 0.2s ease-out; }
 
 .toast {
   position: fixed; left: 50%; bottom: 24px; z-index: 40; transform: translate(-50%, 20px);
+  width: max-content; max-width: calc(100vw - 32px);
   display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-radius: 12px;
   background: var(--ink); color: var(--bg); font: 500 0.9rem var(--sans);
   opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s;
@@ -357,3 +359,23 @@ button.link { all: unset; color: var(--accent); text-decoration: underline; curs
 /* Vlogs: keep the play button alone in the centre */
 .card[data-type='vlogs'] .ph, .player .ph { place-items: end start; font: 600 1rem var(--sans); opacity: 0.85; }
 .player .play { position: absolute; left: 50%; top: 50%; translate: -50% -50%; }
+
+/* Phones: keep last so it wins over the wider breakpoints above */
+@media (max-width: 560px) {
+  .site-header { gap: 10px; }
+  .logo { font-size: 1.15rem; }
+  .site-nav { gap: 8px; }
+  .coffee-btn { width: 38px; height: 38px; padding: 0; } /* icon-only on phones */
+  .coffee-btn .label { display: none; }
+  .hero { padding: 36px 20px 28px; gap: 16px; }
+  .hero p { font-size: 1.08rem; }
+  .author { flex-wrap: wrap; }
+  .feed { gap: 20px; padding-bottom: 64px; }
+  .article { padding: 32px 20px 140px; }
+  .support { padding: 22px 18px; gap: 14px; }
+  .support h3 { font-size: 1.5rem; }
+  .cups { gap: 6px; }
+  .cups label > span { padding: 12px 4px; }
+  .cups .name { font-size: 0.72rem; }
+  .book { padding: 32px 20px 16px; }
+}

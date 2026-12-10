@@ -129,12 +129,19 @@ const { title } = Astro.props;
     const b = r.getBoundingClientRect();
     menu.hidden = false;
     const x = Math.min(innerWidth - menu.offsetWidth - 8, Math.max(8, b.left + b.width / 2 - menu.offsetWidth / 2));
-    const y = b.top > 70 ? b.top - menu.offsetHeight - 10 : b.bottom + 10;
+    // On phones the system copy/paste menu sits above the selection, so ours goes below it.
+    const below = touch.matches || b.top < 70;
+    const y = below ? Math.min(innerHeight - menu.offsetHeight - 80, b.bottom + 12) : b.top - menu.offsetHeight - 10;
     menu.style.transform = `translate(${x}px, ${y}px)`;
   };
-  document.addEventListener('pointerup', () => setTimeout(placeMenu));
-  document.addEventListener('keyup', placeMenu);
-  document.addEventListener('selectionchange', () => { if (!selRange()) menu.hidden = true; });
+  // Wait until the selection settles (drag handles on phones fire many events).
+  const touch = matchMedia('(pointer: coarse)');
+  let settle: number | undefined;
+  document.addEventListener('selectionchange', () => {
+    if (!selRange()) { menu.hidden = true; return; }
+    clearTimeout(settle);
+    settle = window.setTimeout(placeMenu, touch.matches ? 400 : 150);
+  });
   menu.addEventListener('pointerdown', (e) => e.preventDefault()); // keep the selection when clicking the menu
 
   // ---- quote card ----
