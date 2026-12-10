@@ -80,13 +80,31 @@ const tiers = [
       ))}
     </div>
   </div>
+  <div class="upi" hidden>
+    <button class="back" data-upi-back>← Other ways to pay</button>
+    <div class="qr-wrap">
+      <div class="qr" role="img" aria-label="UPI QR code"></div>
+      <div class="qr-loading"><span class="spin" aria-hidden="true"></span>Generating your code…</div>
+      <div class="qr-expired"><b>Code expired</b><button class="btn btn-small" data-upi-new>Generate a new code</button></div>
+    </div>
+    <div class="upi-timer" aria-live="polite"><span class="bar"><i></i></span><span>Expires in <b class="left">3:00</b></span></div>
+    <p class="upi-amt">Scan to pay <b class="upi-sum"></b> to {s.author}</p>
+    <p class="upi-hint">Open GPay, PhonePe, Paytm or any UPI app and scan this code. The amount is already filled in.</p>
+    <a class="btn upi-open">Open my UPI app</a>
+    <div class="upi-row">
+      <button class="btn btn-ghost btn-small" data-upi-copy>Copy UPI ID</button>
+      <button class="btn btn-ghost btn-small" data-upi-done>I've paid</button>
+    </div>
+  </div>
   {preview
     ? <p class="note">Preview only. Add a UPI ID or payment links in <a href="/admin/#/collections/settings">Site settings</a> to switch these on.</p>
     : <p class="note">🔒 You finish paying on the provider's secure page. This site never sees your card details.</p>}
 </dialog>
 
 <script>
+  import { renderSVG } from 'uqr';
   import { toast } from '../ui';
+  import { upiLink } from '../lib.js';
 
   const dlg = document.getElementById('support') as HTMLDialogElement;
   const cfg = dlg.dataset;
@@ -108,6 +126,54 @@ const tiers = [
     dlg.querySelectorAll<HTMLElement>('[data-pay]').forEach((b) => (b.hidden = b.dataset.cur !== c));
   };
 
+  // ---- UPI: QR code for the exact amount (scan with any UPI app), or open the app on a phone ----
+  const upiBox = q<HTMLElement>('.upi')!, payBox = q<HTMLElement>('.pay')!;
+  // A code is "generated" for a moment, then shown with a 3-minute countdown; after that it must be regenerated.
+  // ponytail: the timer is on the page only. A plain UPI link has no expiry at the bank; a truly expiring
+  // code needs a gateway (e.g. Razorpay QR codes with close_by) and a small server.
+  const TTL = 180_000;
+  const openApp = q<HTMLAnchorElement>('.upi-open')!, left = q<HTMLElement>('.left')!, bar = q<HTMLElement>('.upi-timer i')!;
+  let gen: number | undefined, tick: number | undefined;
+  const stop = () => { clearTimeout(gen); clearInterval(tick); };
+  const showUpi = (on: boolean) => { if (!on) stop(); upiBox.hidden = !on; payBox.hidden = on; };
+  const drawUpi = () => {
+    const amt = amount();
+    const link = upiLink({ pa: cfg.upi, pn: cfg.name, am: amt, tn: 'Coffee for the stories' });
+    if (!link || !amt) return false;
+    stop();
+    upiBox.dataset.state = 'loading';
+    openApp.removeAttribute('href');
+    q<HTMLElement>('.upi-sum')!.textContent = '₹' + amt;
+    gen = window.setTimeout(() => {
+      q<HTMLElement>('.qr')!.innerHTML = renderSVG(link, { border: 2 });
+      openApp.href = link;
+      upiBox.dataset.state = 'ready';
+      const end = Date.now() + TTL; // wall clock, so a backgrounded tab still expires on time
+      const show = () => {
+        const ms = Math.max(0, end - Date.now()), s = Math.ceil(ms / 1000);
+        left.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+        bar.style.transform = `scaleX(${ms / TTL})`;
+        upiBox.classList.toggle('hurry', s <= 30);
+        if (!ms) { clearInterval(tick); upiBox.dataset.state = 'expired'; openApp.removeAttribute('href'); }
+      };
+      show();
+      tick = window.setInterval(show, 1000);
+    }, 1200 + Math.random() * 600);
+    return true;
+  };
+  q<HTMLElement>('[data-upi-new]')!.addEventListener('click', drawUpi);
+  q<HTMLElement>('[data-upi-back]')!.addEventListener('click', () => showUpi(false));
+  q<HTMLElement>('[data-upi-copy]')!.addEventListener('click', async () => {
+    await navigator.clipboard.writeText(cfg.upi!);
+    toast('UPI ID copied');
+  });
+  q<HTMLElement>('[data-upi-done]')!.addEventListener('click', () => {
+    dlg.close();
+    showUpi(false);
+    toast('Thank you so much! ☕ It means a lot.');
+  });
+  dlg.addEventListener('close', () => showUpi(false));
+
   dlg.addEventListener('input', (e) => {
     const t = e.target as HTMLInputElement;
     if (t.name === 'cups') {
@@ -115,7 +181,9 @@ const tiers = [
       q<SVGElement>('.mug')!.animate([{ transform: 'rotate(-8deg)' }, { transform: 'rotate(6deg)' }, { transform: 'none' }], 350);
     }
     if (t.name === 'custom') dlg.querySelectorAll<HTMLInputElement>('[name="cups"]').forEach((r) => (r.checked = false));
+    if (t.name === 'cur') showUpi(false);
     render();
+    if (!upiBox.hidden) drawUpi(); // amount changed while the QR is showing
   });
   document.addEventListener('click', (e) => {
     if ((e.target as HTMLElement).closest('[data-support]')) { e.preventDefault(); dlg.showModal(); }
@@ -128,15 +196,10 @@ const tiers = [
       if (!amt) return toast('Pick an amount first');
       const open = (url: string) => window.open(url, '_blank', 'noopener');
       switch (b.dataset.pay) {
-        case 'upi': {
-          const p = new URLSearchParams({ pa: cfg.upi!, pn: cfg.name!, am: String(amt), cu: 'INR', tn: 'Coffee for the stories' });
-          if (/Android|iPhone|iPad/i.test(navigator.userAgent)) location.href = `upi://pay?${p}`;
-          else {
-            await navigator.clipboard.writeText(cfg.upi!);
-            toast(`UPI ID ${cfg.upi} copied. Pay ₹${amt} from any UPI app on your phone.`);
-          }
+        case 'upi':
+          if (drawUpi()) showUpi(true);
+          else toast('This UPI ID looks wrong. Check it in Site settings.');
           return;
-        }
         case 'paypal':
           return open(`https://paypal.me/${encodeURIComponent(cfg.paypal!)}/${amt}USD`);
         default: // Razorpay / Stripe / Buy Me a Coffee pages take the amount on their side
