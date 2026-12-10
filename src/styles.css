@@ -151,7 +151,39 @@ img { max-width: 100%; display: block; }
 .yt:hover .play, .yt:focus-visible .play { transform: scale(1.1); background: var(--accent); }
 
 /* Reading pages */
-.progress { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 20; background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; }
+.trail {
+  --p: 0; --w: 30px;
+  position: fixed; z-index: 9; top: var(--header); left: 0; right: 0; height: 48px; pointer-events: none;
+  background: var(--bg); box-shadow: 0 8px 12px -8px var(--bg);
+}
+.focus .trail { top: 0; }
+.road { position: absolute; left: 12px; right: 30px; bottom: 9px; height: 3px; border-radius: 2px;
+  background: repeating-linear-gradient(90deg, var(--line) 0 8px, transparent 8px 14px); }
+.walked { position: absolute; inset: 0; border-radius: 2px; background: var(--accent); transform: scaleX(var(--p)); transform-origin: 0 50%; }
+.flag { position: absolute; right: 12px; bottom: 9px; width: 16px; height: 24px; fill: none; stroke: var(--muted); stroke-width: 1.6; stroke-linecap: round; }
+.flag .cloth { fill: var(--line); stroke: none; transition: fill 0.3s; }
+.trail.done .flag .cloth { fill: var(--accent); animation: wave 0.6s ease-in-out 3; transform-origin: 3px 6px; }
+.walker {
+  position: absolute; bottom: 10px; width: var(--w); height: 38px;
+  left: calc(12px + var(--p) * (100% - 42px - var(--w)));
+}
+.walker svg { width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s; }
+.trail.back .walker svg { transform: scaleX(-1); }
+.walker .head { fill: var(--ink); stroke: none; }
+.walker .cap { stroke: var(--accent); stroke-width: 2.4; }
+.walker .pack { fill: var(--accent); stroke: none; }
+.walker .leg, .walker .arm { transform-origin: 12.5px 18.8px; }
+.walker .arm { transform-origin: 12.5px 11px; }
+.walker .l1 { transform: rotate(-9deg); } /* standing, feet apart */
+.walker .l2 { transform: rotate(9deg); }
+.trail.walking .walker svg { animation: bob 0.36s ease-in-out infinite; }
+.trail.walking .l1, .trail.walking .a2 { animation: stride 0.36s ease-in-out infinite alternate; }
+.trail.walking .l2, .trail.walking .a1 { animation: stride 0.36s ease-in-out infinite alternate-reverse; }
+.trail.done:not(.walking) .a1 { animation: hi 0.5s ease-in-out 4 alternate; } /* waves at the flag */
+@keyframes stride { from { transform: rotate(-24deg); } to { transform: rotate(24deg); } }
+@keyframes bob { 50% { translate: 0 -1.5px; } }
+@keyframes hi { from { transform: rotate(-150deg); } to { transform: rotate(-110deg); } }
+@keyframes wave { 50% { transform: skewY(-8deg); } }
 .article { max-width: 720px; margin: 0 auto; padding: 56px 20px 96px; }
 .article header { display: grid; gap: 14px; margin-bottom: 32px; }
 .article h1 { font: 700 clamp(2rem, 5vw, 3.2rem)/1.1 var(--display); margin: 0; letter-spacing: -0.02em; }

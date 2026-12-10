@@ -3,7 +3,23 @@
 import settings from '../data/settings.json';
 const { title } = Astro.props;
 ---
-<div class="progress" aria-hidden="true"></div>
+<!-- Reading progress: a little backpacker walks the road as you scroll -->
+<div class="trail" aria-hidden="true">
+  <div class="road"><div class="walked"></div></div>
+  <svg class="flag" viewBox="0 0 16 24"><path d="M3 23V2" /><path class="cloth" d="M3 2h11l-3 4 3 4H3z" /></svg>
+  <div class="walker">
+    <svg viewBox="0 0 24 32">
+      <rect class="pack" x="5.5" y="8.5" width="7" height="10" rx="2" />
+      <circle class="head" cx="13" cy="5" r="3.3" />
+      <path class="cap" d="M9.6 4.2a3.4 3.4 0 0 1 6.8 0h2" />
+      <path class="body" d="M12.5 8.8v10" />
+      <path class="arm a1" d="M12.5 11l3.5 5" />
+      <path class="arm a2" d="M12.5 11l-1.5 5.5" />
+      <path class="leg l1" d="M12.5 18.8v11" />
+      <path class="leg l2" d="M12.5 18.8v11" />
+    </svg>
+  </div>
+</div>
 
 <aside class="rail" aria-label="Reading tools" data-title={title} data-site={settings.siteName} data-author={settings.author}>
   <button data-fs="-0.1" aria-label="Smaller text"><span class="aa">A</span></button>
@@ -64,13 +80,25 @@ const { title } = Astro.props;
     }),
   );
 
-  // ---- progress bar + remember position ----
-  const bar = document.querySelector<HTMLElement>('.progress')!;
+  // ---- the walking traveller (reading progress) + remember position ----
+  const trail = document.querySelector<HTMLElement>('.trail')!;
   const posKey = 'pos:' + page;
   const saved = parseFloat(localStorage[posKey]);
+  let last = 0, still: number | undefined;
+  const move = () => {
+    const p = maxScroll() > 0 ? Math.min(1, root.scrollTop / maxScroll()) : 0;
+    trail.style.setProperty('--p', String(p));
+    if (p !== last) trail.classList.toggle('back', p < last); // face the way he's going
+    trail.classList.toggle('done', p > 0.995);
+    last = p;
+    return p;
+  };
+  move();
   addEventListener('scroll', () => {
-    const p = maxScroll() > 0 ? root.scrollTop / maxScroll() : 0;
-    bar.style.transform = `scaleX(${p})`;
+    const p = move();
+    trail.classList.add('walking'); // legs move only while scrolling
+    clearTimeout(still);
+    still = window.setTimeout(() => trail.classList.remove('walking'), 220);
     localStorage[posKey] = p.toFixed(3);
     menu.hidden = true;
   }, { passive: true });
