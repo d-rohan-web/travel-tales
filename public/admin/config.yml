@@ -1,0 +1,106 @@
+# Editor for the site. Your friend logs in at /admin and everything below shows up as forms.
+backend:
+  name: github
+  repo: d-rohan-web/travel-tales
+  branch: main
+local_backend: true # lets `npm run cms` work on your laptop without logging in
+
+media_folder: public/uploads
+public_folder: /uploads
+
+collections:
+  - name: stories
+    label: Stories
+    label_singular: Story
+    folder: src/content/stories
+    create: true
+    slug: "{{slug}}"
+    sortable_fields: [date, title]
+    fields:
+      - { label: Title, name: title, widget: string }
+      - { label: Date, name: date, widget: datetime, format: "YYYY-MM-DD", date_format: "D MMM YYYY", time_format: false }
+      - { label: Place, name: location, widget: string, required: false, hint: "e.g. Spiti Valley, India" }
+      - { label: Cover photo, name: cover, widget: image, required: false }
+      - { label: Short summary, name: excerpt, widget: text, hint: "2–3 lines shown on the home page. Also the free teaser for members-only stories." }
+      - { label: Members only, name: membersOnly, widget: boolean, default: false, hint: "Only used when Money mode is C (membership)." }
+      - { label: Story, name: body, widget: markdown }
+
+  - name: blog
+    label: Blog
+    label_singular: Blog post
+    folder: src/content/blog
+    create: true
+    slug: "{{slug}}"
+    sortable_fields: [date, title]
+    fields:
+      - { label: Title, name: title, widget: string }
+      - { label: Date, name: date, widget: datetime, format: "YYYY-MM-DD", date_format: "D MMM YYYY", time_format: false }
+      - { label: Place, name: location, widget: string, required: false }
+      - { label: Cover photo, name: cover, widget: image, required: false }
+      - { label: Short summary, name: excerpt, widget: text }
+      - { label: Members only, name: membersOnly, widget: boolean, default: false, hint: "Only used when Money mode is C (membership)." }
+      - { label: Post, name: body, widget: markdown }
+
+  - name: vlogs
+    label: Vlogs
+    label_singular: Vlog
+    folder: src/content/vlogs
+    create: true
+    slug: "{{slug}}"
+    fields:
+      - { label: Title, name: title, widget: string }
+      - { label: Date, name: date, widget: datetime, format: "YYYY-MM-DD", date_format: "D MMM YYYY", time_format: false }
+      - { label: Place, name: location, widget: string, required: false }
+      - { label: YouTube link, name: youtube, widget: string, hint: "Upload to YouTube first, then paste the link here." }
+      - { label: Description, name: description, widget: text, required: false }
+
+  - name: books
+    label: Books
+    label_singular: Book
+    folder: src/content/books
+    create: true
+    slug: "{{slug}}"
+    fields:
+      - { label: Title, name: title, widget: string }
+      - { label: Date, name: date, widget: datetime, format: "YYYY-MM-DD", date_format: "D MMM YYYY", time_format: false }
+      - { label: Cover, name: cover, widget: image, required: false, hint: "Portrait, 2:3 (e.g. 1200×1800)." }
+      - { label: Blurb, name: blurb, widget: text }
+      - { label: Price, name: price, widget: string, required: false, hint: "Shown as written, e.g. ₹299 or $4.99" }
+      - { label: Store link, name: buyUrl, widget: string, required: false, hint: "Gumroad / Lemon Squeezy / Amazon link. Used in Money mode B." }
+      - { label: "Book text (full book in mode A, a sample chapter in B and C)", name: body, widget: markdown }
+
+  - name: settings
+    label: Site settings
+    files:
+      - name: site
+        label: Site settings
+        file: src/data/settings.json
+        fields:
+          - { label: Site name, name: siteName, widget: string }
+          - { label: Tagline, name: tagline, widget: string }
+          - { label: Author name, name: author, widget: string }
+          - { label: About the author, name: bio, widget: text }
+          - { label: Photo, name: avatar, widget: image, required: false }
+          - label: Money mode
+            name: monetization
+            widget: select
+            options:
+              - { label: "A — Everything free, earn from ads + tips", value: free }
+              - { label: "B — Free stories, sell books", value: books }
+              - { label: "C — Membership for members-only stories", value: members }
+          - { label: Google AdSense publisher ID, name: adsenseClient, widget: string, required: false, hint: "ca-pub-XXXXXXXX. Ads show in modes A and B." }
+          - label: Default currency
+            name: currency
+            widget: select
+            options: [{ label: "₹ INR", value: INR }, { label: "$ USD", value: USD }]
+            hint: "Readers can switch between ₹ and $ if both have a payment method set up."
+          - { label: "Price of one coffee in ₹", name: priceINR, widget: number, value_type: int, default: 100 }
+          - { label: "Price of one coffee in $", name: priceUSD, widget: number, value_type: int, default: 3 }
+          - { label: UPI ID, name: upiId, widget: string, required: false, hint: "₹ payments. e.g. name@okicici. Opens GPay/PhonePe/Paytm on phones." }
+          - { label: Razorpay payment page link, name: razorpayUrl, widget: string, required: false, hint: "₹ payments. Razorpay Dashboard → Payment Pages" }
+          - { label: Stripe payment link, name: stripeUrl, widget: string, required: false, hint: "$ payments. Stripe Dashboard → Payment Links (set 'customer chooses amount')" }
+          - { label: PayPal.me username, name: paypalMe, widget: string, required: false, hint: "$ payments" }
+          - { label: Buy Me a Coffee page, name: buyMeACoffeeUrl, widget: string, required: false, hint: "$ payments" }
+          - { label: Membership link, name: membershipUrl, widget: string, required: false, hint: "Patreon / Ghost / Ko-fi membership page. Used in mode C." }
+          - { label: YouTube channel, name: youtubeChannel, widget: string, required: false }
+          - { label: Instagram, name: instagram, widget: string, required: false }

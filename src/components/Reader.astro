@@ -1,0 +1,223 @@
+---
+// Reading tools for story and book pages. Works on the first `.prose` block on the page.
+import settings from '../data/settings.json';
+const { title } = Astro.props;
+---
+<div class="progress" aria-hidden="true"></div>
+
+<aside class="rail" aria-label="Reading tools" data-title={title} data-site={settings.siteName} data-author={settings.author}>
+  <button data-fs="-0.1" aria-label="Smaller text"><span class="aa">A</span></button>
+  <button data-fs="0.1" aria-label="Larger text"><span class="aa big">A</span></button>
+  <span class="sep"></span>
+  <button data-act="snap" aria-label="Snap a quote to share">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+  </button>
+  <button data-act="mark-hint" aria-label="Highlight text">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4 5 5-9 9H6v-5z" /><path d="M4 21h16" /></svg>
+  </button>
+  <button data-act="share" aria-label="Share this page">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5" /><circle cx="6" cy="12" r="2.5" /><circle cx="18" cy="19" r="2.5" /><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4" /></svg>
+  </button>
+  <button data-act="focus" aria-label="Focus mode" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg>
+  </button>
+  <button data-act="clear" aria-label="Clear my highlights" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" /></svg>
+    <span class="n"></span>
+  </button>
+</aside>
+
+<div class="sel-menu" role="toolbar" aria-label="Selected text" hidden>
+  <button data-act="mark">Highlight</button>
+  <button data-act="snap">Snap &amp; share</button>
+  <button data-act="copy">Copy</button>
+</div>
+
+<dialog class="snap-dialog" aria-label="Quote card">
+  <img alt="Quote card preview" />
+  <div class="actions">
+    <button class="btn" data-act="send">Share image</button>
+    <a class="btn btn-ghost" download="quote.png">Download</a>
+    <button class="btn btn-ghost" data-act="close">Close</button>
+  </div>
+</dialog>
+
+<script>
+  import { toast, share } from '../ui';
+
+  const root = document.documentElement;
+  const prose = document.querySelector<HTMLElement>('.prose')!;
+  const rail = document.querySelector<HTMLElement>('.rail')!;
+  const menu = document.querySelector<HTMLElement>('.sel-menu')!;
+  const dlg = document.querySelector<HTMLDialogElement>('.snap-dialog')!;
+  const clearBtn = rail.querySelector<HTMLElement>('[data-act="clear"]')!;
+  const { title = '', site = '', author = '' } = rail.dataset;
+  const page = location.pathname;
+  const maxScroll = () => root.scrollHeight - root.clientHeight;
+
+  // ---- text size ----
+  rail.querySelectorAll<HTMLElement>('[data-fs]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const cur = parseFloat(getComputedStyle(root).getPropertyValue('--fs')) || 1.15;
+      localStorage.fs = Math.min(1.6, Math.max(0.95, cur + Number(b.dataset.fs))).toFixed(2);
+      root.style.setProperty('--fs', localStorage.fs + 'rem');
+    }),
+  );
+
+  // ---- progress bar + remember position ----
+  const bar = document.querySelector<HTMLElement>('.progress')!;
+  const posKey = 'pos:' + page;
+  const saved = parseFloat(localStorage[posKey]);
+  addEventListener('scroll', () => {
+    const p = maxScroll() > 0 ? root.scrollTop / maxScroll() : 0;
+    bar.style.transform = `scaleX(${p})`;
+    localStorage[posKey] = p.toFixed(3);
+    menu.hidden = true;
+  }, { passive: true });
+  if (saved > 0.05 && saved < 0.95) {
+    toast(`You were ${Math.round(saved * 100)}% through.`, {
+      label: 'Continue reading',
+      run: () => scrollTo({ top: saved * maxScroll(), behavior: 'smooth' }),
+    });
+  }
+
+  // ---- highlights (CSS Custom Highlight API: no DOM changes, saved per page) ----
+  type Mark = { s: number; e: number; t: string };
+  const markKey = 'hl:' + page;
+  let marks: Mark[] = JSON.parse(localStorage[markKey] || '[]');
+  const canMark = 'highlights' in CSS;
+
+  const offsetOf = (node: Node, off: number) => {
+    const r = document.createRange();
+    r.setStart(prose, 0);
+    r.setEnd(node, off);
+    return r.toString().length;
+  };
+  const rangeAt = (start: number, end: number) => {
+    const w = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT);
+    const r = document.createRange();
+    let pos = 0, started = false;
+    while (w.nextNode()) {
+      const n = w.currentNode as Text;
+      if (!started && start < pos + n.length) { r.setStart(n, start - pos); started = true; }
+      if (started && end <= pos + n.length) { r.setEnd(n, end - pos); return r; }
+      pos += n.length;
+    }
+    return null;
+  };
+  const paint = () => {
+    // Drop marks whose text changed since (the author edited the story).
+    const ranges = marks.map((m) => [m, rangeAt(m.s, m.e)] as const).filter(([m, r]) => r && r.toString() === m.t);
+    marks = ranges.map(([m]) => m);
+    localStorage[markKey] = JSON.stringify(marks);
+    if (canMark) CSS.highlights.set('reader-mark', new Highlight(...ranges.map(([, r]) => r!)));
+    clearBtn.hidden = !marks.length;
+    clearBtn.querySelector('.n')!.textContent = String(marks.length);
+  };
+  paint();
+
+  // ---- selection menu ----
+  const selRange = () => {
+    const s = getSelection();
+    if (!s || s.isCollapsed || !s.rangeCount) return null;
+    const r = s.getRangeAt(0);
+    return prose.contains(r.commonAncestorContainer) && r.toString().trim() ? r : null;
+  };
+  const placeMenu = () => {
+    const r = selRange();
+    if (!r) { menu.hidden = true; return; }
+    const b = r.getBoundingClientRect();
+    menu.hidden = false;
+    const x = Math.min(innerWidth - menu.offsetWidth - 8, Math.max(8, b.left + b.width / 2 - menu.offsetWidth / 2));
+    const y = b.top > 70 ? b.top - menu.offsetHeight - 10 : b.bottom + 10;
+    menu.style.transform = `translate(${x}px, ${y}px)`;
+  };
+  document.addEventListener('pointerup', () => setTimeout(placeMenu));
+  document.addEventListener('keyup', placeMenu);
+  document.addEventListener('selectionchange', () => { if (!selRange()) menu.hidden = true; });
+  menu.addEventListener('pointerdown', (e) => e.preventDefault()); // keep the selection when clicking the menu
+
+  // ---- quote card ----
+  const wrap = (g: CanvasRenderingContext2D, text: string, max: number) => {
+    const lines: string[] = [];
+    let line = '';
+    for (const word of text.split(/\s+/)) {
+      const t = line ? `${line} ${word}` : word;
+      if (g.measureText(t).width > max && line) { lines.push(line); line = word; } else line = t;
+    }
+    return line ? [...lines, line] : lines;
+  };
+  let blob: Blob | null = null;
+  const snap = async (raw: string) => {
+    const text = raw.length > 420 ? raw.slice(0, 420).replace(/\s+\S*$/, '') + '…' : raw;
+    await document.fonts.ready;
+    const W = 1080, H = 1350, pad = 110;
+    const c = Object.assign(document.createElement('canvas'), { width: W, height: H });
+    const g = c.getContext('2d')!;
+    const css = getComputedStyle(root);
+    const v = (n: string) => css.getPropertyValue(n).trim();
+    g.fillStyle = v('--bg'); g.fillRect(0, 0, W, H);
+    g.fillStyle = v('--accent'); g.fillRect(0, 0, W, 14);
+    g.font = '700 260px Fraunces, Georgia, serif'; g.fillText('“', pad - 20, 330);
+    let size = 64, lines: string[];
+    do { g.font = `400 ${size}px Literata, Georgia, serif`; lines = wrap(g, text, W - pad * 2); size -= 4; }
+    while (lines.length * size * 1.5 > 680 && size > 34);
+    g.fillStyle = v('--ink');
+    lines.forEach((l, i) => g.fillText(l, pad, 400 + i * (size + 4) * 1.5));
+    g.fillStyle = v('--accent'); g.fillRect(pad, H - 250, 80, 6);
+    g.fillStyle = v('--ink'); g.font = '600 44px Fraunces, Georgia, serif'; g.fillText(title, pad, H - 170, W - pad * 2);
+    g.fillStyle = v('--muted'); g.font = '500 32px system-ui, sans-serif';
+    g.fillText(`${author} · ${site} · ${location.host}`, pad, H - 115, W - pad * 2);
+    blob = await new Promise<Blob | null>((res) => c.toBlob(res, 'image/png'));
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    dlg.querySelector('img')!.src = url;
+    dlg.querySelector('a')!.href = url;
+    const file = new File([blob], 'quote.png', { type: 'image/png' });
+    dlg.querySelector<HTMLElement>('[data-act="send"]')!.hidden = !navigator.canShare?.({ files: [file] });
+    dlg.showModal();
+  };
+
+  // ---- one click handler for every tool ----
+  document.addEventListener('click', async (e) => {
+    const act = (e.target as HTMLElement).closest<HTMLElement>('[data-act]')?.dataset.act;
+    if (!act) return;
+    const r = selRange();
+    const text = r?.toString().trim() ?? '';
+    switch (act) {
+      case 'mark':
+        if (!r) return;
+        if (!canMark) return toast('Highlighting needs a newer browser');
+        marks.push({ s: offsetOf(r.startContainer, r.startOffset), e: offsetOf(r.endContainer, r.endOffset), t: r.toString() });
+        getSelection()?.removeAllRanges();
+        menu.hidden = true;
+        paint();
+        return toast('Highlighted. Saved on this device.');
+      case 'mark-hint':
+        return toast('Select any text, then choose Highlight');
+      case 'snap':
+        menu.hidden = true;
+        return text ? snap(text) : toast('Select a line you love, then tap Snap');
+      case 'copy':
+        await navigator.clipboard.writeText(`“${text}” — ${title}, ${location.href}`);
+        menu.hidden = true;
+        return toast('Quote copied with link');
+      case 'share':
+        return share({ title, url: location.href });
+      case 'send':
+        if (blob) await navigator.share({ files: [new File([blob], 'quote.png', { type: 'image/png' })], text: `${title} ${location.href}` }).catch(() => {});
+        return;
+      case 'close':
+        return dlg.close();
+      case 'focus': {
+        const on = root.classList.toggle('focus');
+        (e.target as HTMLElement).closest('button')!.setAttribute('aria-pressed', String(on));
+        return toast(on ? 'Focus mode on' : 'Focus mode off');
+      }
+      case 'clear':
+        marks = [];
+        paint();
+        return toast('Highlights cleared');
+    }
+  });
+</script>

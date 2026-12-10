@@ -1,0 +1,99 @@
+---
+import settings from '../data/settings.json';
+import Support from '../components/Support.astro';
+import '../styles.css';
+
+const { title, description = settings.tagline, image } = Astro.props;
+const fullTitle = title ? `${title} · ${settings.siteName}` : settings.siteName;
+const members = settings.monetization === 'members';
+const ads = settings.adsenseClient && !members; // Option C is ad-free
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    {image && <meta property="og:image" content={image} />}
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap"
+    />
+    <script is:inline>
+      // Runs before paint so there is no flash of the wrong theme.
+      const r = document.documentElement;
+      r.dataset.theme = localStorage.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      if (localStorage.fs) r.style.setProperty('--fs', localStorage.fs + 'rem');
+    </script>
+    {ads && (
+      <script async src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${settings.adsenseClient}`} crossorigin="anonymous"></script>
+    )}
+  </head>
+  <body>
+    <header class="site-header">
+      <a href="/" class="logo">{settings.siteName}</a>
+      <nav class="site-nav">
+        <a href="/#stories">Stories</a>
+        <a href="/#blog">Blog</a>
+        <a href="/#vlogs">Vlogs</a>
+        <a href="/#books">Books</a>
+        {members && settings.membershipUrl
+          ? <a class="btn btn-small" href={settings.membershipUrl} target="_blank" rel="noopener">Become a member</a>
+          : <button class="btn btn-small" data-support>Buy me a coffee</button>}
+        <button class="icon-btn" id="theme-toggle" aria-label="Switch light or dark mode">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z" /></svg>
+        </button>
+      </nav>
+    </header>
+    <main><slot /></main>
+    <Support />
+    <footer>
+      <p>
+        © {new Date().getFullYear()} {settings.author}
+        {settings.youtubeChannel && <> · <a href={settings.youtubeChannel} target="_blank" rel="noopener">YouTube</a></>}
+        {settings.instagram && <> · <a href={settings.instagram} target="_blank" rel="noopener">Instagram</a></>}
+      </p>
+    </footer>
+
+    <script>
+      const root = document.documentElement;
+
+      document.getElementById('theme-toggle')?.addEventListener('click', () => {
+        root.dataset.theme = localStorage.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+      });
+
+      // Home filter tabs, driven by the URL hash so /#books links work from anywhere
+      const feed = document.getElementById('feed');
+      if (feed) {
+        const apply = (scroll: boolean) => {
+          const h = location.hash.slice(1);
+          const type = ['stories', 'blog', 'vlogs', 'books'].includes(h) ? h : 'all';
+          feed.dataset.filter = type;
+          document.querySelectorAll('[data-tab]').forEach((t) =>
+            t.setAttribute('aria-pressed', String((t as HTMLElement).dataset.tab === type)),
+          );
+          if (scroll && type !== 'all') document.querySelector('.tabs')?.scrollIntoView({ behavior: 'smooth' });
+        };
+        addEventListener('hashchange', () => apply(true));
+        apply(true);
+      }
+
+      // Click-to-play YouTube: loads the heavy player only when someone wants it
+      document.addEventListener('click', (e) => {
+        const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-yt]');
+        if (!btn) return;
+        const f = document.createElement('iframe');
+        f.src = `https://www.youtube-nocookie.com/embed/${btn.dataset.yt}?autoplay=1`;
+        f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+        f.allowFullscreen = true;
+        f.title = btn.getAttribute('aria-label') ?? 'Video';
+        btn.replaceWith(f);
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,30 @@
+---
+import settings from '../data/settings.json';
+import { fmtDate, readMins, ytId, hue } from '../lib.js';
+
+const { item } = Astro.props;
+const d = item.data;
+const type = item.collection;
+const href = `/${type}/${item.id}/`;
+const vid = type === 'vlogs' ? ytId(d.youtube) : null;
+const img = vid ? `https://i.ytimg.com/vi/${vid}/hqdefault.jpg` : d.cover;
+const locked = settings.monetization === 'members' && d.membersOnly;
+const label = { stories: 'Story', blog: 'Blog', vlogs: 'Vlog', books: 'Book' }[type];
+---
+<article class="card" data-type={type}>
+  <div class="media" style={`--h:${hue(d.title)}`}>
+    {img ? <img src={img} alt="" loading="lazy" /> : <span class="ph">{d.location || d.title}</span>}
+    {type === 'vlogs' && <span class="play" aria-hidden="true"></span>}
+  </div>
+  <div class="body">
+    <span class="kind">{label}{locked && <span class="badge">Members</span>}</span>
+    <h2><a href={href}>{d.title}</a></h2>
+    <div class="meta">
+      {d.location && <span>{d.location}</span>}
+      <span>{fmtDate(d.date)}</span>
+      {(type === 'stories' || type === 'blog') && <span>{readMins(item.body)} min read</span>}
+      {type === 'books' && d.price && settings.monetization === 'books' && <span class="price-tag">{d.price}</span>}
+    </div>
+    {(d.excerpt || d.blurb || d.description) && <p>{d.excerpt || d.blurb || d.description}</p>}
+  </div>
+</article>

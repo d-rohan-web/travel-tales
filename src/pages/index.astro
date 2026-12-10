@@ -1,0 +1,47 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import Card from '../components/Card.astro';
+import settings from '../data/settings.json';
+import { newest } from '../lib.js';
+
+const [stories, blog, vlogs, books] = await Promise.all([
+  getCollection('stories'),
+  getCollection('blog'),
+  getCollection('vlogs'),
+  getCollection('books'),
+]);
+const items = [...stories, ...blog, ...vlogs, ...books].sort(newest);
+const tabs = [
+  ['all', 'All', items.length],
+  ['stories', 'Stories', stories.length],
+  ['blog', 'Blog', blog.length],
+  ['vlogs', 'Vlogs', vlogs.length],
+  ['books', 'Books', books.length],
+];
+---
+<Base>
+  <section class="wrap hero">
+    <span class="eyebrow">Travel · Stories · Blog · Films · Books</span>
+    <h1>{settings.tagline}</h1>
+    <p>{settings.bio}</p>
+    <div class="author">
+      {settings.avatar && <img src={settings.avatar} alt="" />}
+      <span>by <strong>{settings.author}</strong></span>
+      <button class="btn btn-ghost btn-small" data-support>Buy me a coffee</button>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <nav class="tabs" aria-label="Filter by type">
+      {tabs.map(([key, name, n]) => (
+        <a href={`#${key}`} data-tab={key} aria-pressed={key === 'all' ? 'true' : 'false'}>
+          {name} <span class="count">{n}</span>
+        </a>
+      ))}
+    </nav>
+    <div class="feed" id="feed" data-filter="all">
+      {items.map((item) => <Card item={item} />)}
+    </div>
+  </div>
+</Base>

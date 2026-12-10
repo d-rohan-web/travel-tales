@@ -1,0 +1,54 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Reader from '../../components/Reader.astro';
+import settings from '../../data/settings.json';
+import { hue } from '../../lib.js';
+
+export async function getStaticPaths() {
+  return (await getCollection('books')).map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
+}
+
+const { entry } = Astro.props;
+const d = entry.data;
+const mode = settings.monetization;
+const { Content } = await render(entry);
+
+// What the main button does under each option
+const action =
+  mode === 'books' && d.buyUrl ? { label: `Buy the book${d.price ? ` · ${d.price}` : ''}`, url: d.buyUrl, ext: true }
+  : mode === 'members' && settings.membershipUrl ? { label: 'Read it with a membership', url: settings.membershipUrl, ext: true }
+  : { label: 'Start reading', url: '#read', ext: false };
+const readHeading = mode === 'free' ? 'Read the book' : 'Free sample';
+---
+<Base title={d.title} description={d.blurb} image={d.cover}>
+  <Reader title={d.title} />
+  <section class="wrap book">
+    {d.cover
+      ? <img class="book-cover" src={d.cover} alt={`Cover of ${d.title}`} />
+      : <div class="book-cover ph-cover" style={`--h:${hue(d.title)}`}><span>{d.title}</span><small>{settings.author}</small></div>}
+    <div class="book-info">
+      <a class="back" href="/#books">← All books</a>
+      <span class="kind">Book by {settings.author}</span>
+      <h1>{d.title}</h1>
+      <p class="blurb">{d.blurb}</p>
+      <div class="actions">
+        <a class="btn" href={action.url} {...(action.ext && { target: '_blank', rel: 'noopener' })}>{action.label}</a>
+        {action.ext && <a class="btn btn-ghost" href="#read">{readHeading}</a>}
+      </div>
+    </div>
+  </section>
+
+  <article class="article" id="read">
+    <header>
+      <span class="kind">{readHeading}</span>
+    </header>
+    <div class="prose"><Content /></div>
+    {action.ext && (
+      <div class="cta">
+        <h3>Want to keep reading?</h3>
+        <a class="btn" href={action.url} target="_blank" rel="noopener">{action.label}</a>
+      </div>
+    )}
+  </article>
+</Base>

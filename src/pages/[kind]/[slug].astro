@@ -1,0 +1,66 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Reader from '../../components/Reader.astro';
+import settings from '../../data/settings.json';
+import { fmtDate, readMins, newest } from '../../lib.js';
+
+// Stories and blog posts share this reader page (books and vlogs have their own folders).
+export async function getStaticPaths() {
+  const kinds = ['stories', 'blog'] as const;
+  const lists = await Promise.all(kinds.map((k) => getCollection(k)));
+  return lists.flat().map((entry) => ({ params: { kind: entry.collection, slug: entry.id }, props: { entry } }));
+}
+
+const { entry } = Astro.props;
+const d = entry.data;
+const mode = settings.monetization;
+// Option C: a members-only story's full text is never written into the public page.
+// The full piece lives on the membership platform (Patreon, Ghost, etc).
+const locked = mode === 'members' && d.membersOnly;
+const { Content } = await render(entry);
+const book = mode === 'books' ? (await getCollection('books')).sort(newest)[0] : null;
+---
+<Base title={d.title} description={d.excerpt} image={d.cover}>
+  <Reader title={d.title} />
+  <article class="article">
+    <header>
+      <a class="back" href={`/#${entry.collection}`}>← All {entry.collection === 'blog' ? 'blog posts' : 'stories'}</a>
+      <div class="meta">
+        {d.location && <span>{d.location}</span>}
+        <span>{fmtDate(d.date)}</span>
+        <span>{readMins(entry.body)} min read</span>
+      </div>
+      <h1>{d.title}</h1>
+    </header>
+    {d.cover && <img class="hero-img" src={d.cover} alt="" />}
+
+    {locked ? (
+      <>
+        <div class="prose teaser"><p>{d.excerpt}</p></div>
+        <div class="cta">
+          <h3>This story is for members</h3>
+          <p>Members get every story in full, early vlogs and the books as they're written.</p>
+          {settings.membershipUrl && <a class="btn" href={settings.membershipUrl} target="_blank" rel="noopener">Become a member</a>}
+        </div>
+      </>
+    ) : (
+      <div class="prose"><Content /></div>
+    )}
+
+    {book && (
+      <aside class="cta cta-book">
+        {book.data.cover && <img src={book.data.cover} alt="" />}
+        <div>
+          <span class="kind">Enjoyed this?</span>
+          <h3>{book.data.title}</h3>
+          <p>{book.data.blurb}</p>
+          <a class="btn" href={`/books/${book.id}/`}>See the book{book.data.price && ` · ${book.data.price}`}</a>
+        </div>
+      </aside>
+    )}
+    {!locked && mode !== 'members' && (
+      <p class="tip">Stories like this are free. If one made your day, <button class="link" data-support>buy me a coffee</button>.</p>
+    )}
+  </article>
+</Base>
