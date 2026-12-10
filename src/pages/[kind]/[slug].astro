@@ -19,6 +19,8 @@ const mode = settings.monetization;
 // The full piece lives on the membership platform (Patreon, Ghost, etc).
 const locked = mode === 'members' && d.membersOnly;
 const { Content } = await render(entry);
+// Big first letter, except when the piece opens with a dialogue dash.
+const dropcap = !/^\s*[—–-]/.test(entry.body ?? '');
 const book = mode === 'books' ? (await getCollection('books')).sort(newest)[0] : null;
 ---
 <Base title={d.title} description={d.excerpt} image={d.cover}>
@@ -45,7 +47,7 @@ const book = mode === 'books' ? (await getCollection('books')).sort(newest)[0] :
         </div>
       </>
     ) : (
-      <div class="prose"><Content /></div>
+      <div class:list={["prose", { dropcap }]}><Content /></div>
     )}
 
     {book && (

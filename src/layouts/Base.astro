@@ -1,4 +1,5 @@
 ---
+import { getCollection } from 'astro:content';
 import settings from '../data/settings.json';
 import Support from '../components/Support.astro';
 import '../styles.css';
@@ -6,6 +7,10 @@ import '../styles.css';
 const { title, description = settings.tagline, image } = Astro.props;
 const fullTitle = title ? `${title} · ${settings.siteName}` : settings.siteName;
 const members = settings.monetization === 'members';
+// Header links only for sections that have something in them.
+const sections = [['stories', 'Stories'], ['blog', 'Blog'], ['vlogs', 'Vlogs'], ['books', 'Books']] as const;
+const nav = (await Promise.all(sections.map(async ([k, label]) => [k, label, (await getCollection(k)).length] as const)))
+  .filter(([, , n]) => n > 0);
 const ads = settings.adsenseClient && !members; // Option C is ad-free
 ---
 <!doctype html>
@@ -38,10 +43,7 @@ const ads = settings.adsenseClient && !members; // Option C is ad-free
     <header class="site-header">
       <a href="/" class="logo">{settings.siteName}</a>
       <nav class="site-nav">
-        <a href="/#stories">Stories</a>
-        <a href="/#blog">Blog</a>
-        <a href="/#vlogs">Vlogs</a>
-        <a href="/#books">Books</a>
+        {nav.length > 1 && nav.map(([k, label]) => <a href={`/#${k}`}>{label}</a>)}
         {members && settings.membershipUrl
           ? <a class="btn btn-small" href={settings.membershipUrl} target="_blank" rel="noopener">Become a member</a>
           : <button class="btn btn-small" data-support>Buy me a coffee</button>}
