@@ -6,11 +6,11 @@ import settings from '../data/settings.json';
 
 const s = settings;
 const all = [
-  { key: 'upi', cur: 'INR', label: 'UPI', hint: 'GPay, PhonePe, Paytm, any UPI app', on: s.upiId },
-  { key: 'razorpay', cur: 'INR', label: 'Card, Netbanking, Wallet', hint: 'Secure checkout by Razorpay', on: s.razorpayUrl },
   { key: 'stripe', cur: 'USD', label: 'Card, Apple Pay, Google Pay', hint: 'Secure checkout by Stripe', on: s.stripeUrl },
   { key: 'paypal', cur: 'USD', label: 'PayPal', hint: 'Pay with your PayPal balance or card', on: s.paypalMe },
   { key: 'bmc', cur: 'USD', label: 'Buy Me a Coffee', hint: 'buymeacoffee.com', on: s.buyMeACoffeeUrl },
+  { key: 'upi', cur: 'INR', label: 'UPI', hint: 'GPay, PhonePe, Paytm, any UPI app', on: s.upiId },
+  { key: 'razorpay', cur: 'INR', label: 'Card, Netbanking, Wallet', hint: 'Secure checkout by Razorpay', on: s.razorpayUrl },
 ];
 const preview = !all.some((m) => m.on); // nothing set up yet: show every option, disabled
 const methods = preview ? all : all.filter((m) => m.on);
@@ -19,7 +19,7 @@ const startCur = curs.includes(s.currency) ? s.currency : curs[0];
 const price = { INR: s.priceINR, USD: s.priceUSD };
 const sym = { INR: '₹', USD: '$' };
 const tiers = [
-  { n: 1, name: 'A cup of chai' },
+  { n: 1, name: 'A quick coffee' },
   { n: 3, name: 'Fuel for a chapter' },
   { n: 5, name: 'A day on the road' },
 ];
