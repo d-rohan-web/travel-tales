@@ -1,12 +1,14 @@
 ---
 import { getCollection } from 'astro:content';
 import settings from '../data/settings.json';
+import { coffeeOn } from '../lib.js';
 import Support from '../components/Support.astro';
 import '../styles.css';
 
 const { title, description = settings.tagline, image } = Astro.props;
 const fullTitle = title ? `${title} · ${settings.siteName}` : settings.siteName;
 const members = settings.monetization === 'members';
+const coffee = coffeeOn(settings, import.meta.env.DEV);
 // Header links only for sections that have something in them.
 const sections = [['stories', 'Stories'], ['blog', 'Blog'], ['vlogs', 'Vlogs'], ['books', 'Books']] as const;
 const nav = (await Promise.all(sections.map(async ([k, label]) => [k, label, (await getCollection(k)).length] as const)))
@@ -20,6 +22,9 @@ const ads = settings.adsenseClient && !members; // Option C is ad-free
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#faf7f2" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#13110e" media="(prefers-color-scheme: dark)" />
     <meta property="og:title" content={fullTitle} />
     <meta property="og:description" content={description} />
     {image && <meta property="og:image" content={image} />}
@@ -46,14 +51,14 @@ const ads = settings.adsenseClient && !members; // Option C is ad-free
         {nav.length > 1 && nav.map(([k, label]) => <a href={`/#${k}`}>{label}</a>)}
         {members && settings.membershipUrl
           ? <a class="btn btn-small" href={settings.membershipUrl} target="_blank" rel="noopener">Become a member</a>
-          : <button class="btn btn-small coffee-btn" data-support aria-label="Buy me a coffee"><span aria-hidden="true">☕</span><span class="label">Buy me a coffee</span></button>}
+          : coffee && <button class="btn btn-small coffee-btn" data-support aria-label="Buy me a coffee"><span aria-hidden="true">☕</span><span class="label">Buy me a coffee</span></button>}
         <button class="icon-btn" id="theme-toggle" aria-label="Switch light or dark mode">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z" /></svg>
         </button>
       </nav>
     </header>
     <main><slot /></main>
-    <Support />
+    {coffee && <Support />}
     <footer>
       <p>
         © {new Date().getFullYear()} {settings.author}
