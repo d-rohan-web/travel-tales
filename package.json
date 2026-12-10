@@ -1,0 +1,19 @@
+{
+  "name": "travel-tales",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "cms": "decap-server",
+    "test": "node --test src/lib.test.js"
+  },
+  "type": "module",
+  "dependencies": {
+    "astro": "^7.5.0"
+  },
+  "private": true,
+  "devDependencies": {
+    "decap-server": "^3.12.0"
+  }
+}

@@ -1,0 +1,147 @@
+---
+// "Buy me a coffee" panel. Each method opens the payment link set in Site settings.
+// ponytail: payment links only (no server). For in-page Razorpay/Stripe Checkout, add a serverless
+// function that creates the order, then call it from the `pay` handler below.
+import settings from '../data/settings.json';
+
+const s = settings;
+const all = [
+  { key: 'stripe', cur: 'USD', label: 'Card, Apple Pay, Google Pay', hint: 'Secure checkout by Stripe', on: s.stripeUrl },
+  { key: 'paypal', cur: 'USD', label: 'PayPal', hint: 'Pay with your PayPal balance or card', on: s.paypalMe },
+  { key: 'bmc', cur: 'USD', label: 'Buy Me a Coffee', hint: 'buymeacoffee.com', on: s.buyMeACoffeeUrl },
+  { key: 'upi', cur: 'INR', label: 'UPI', hint: 'GPay, PhonePe, Paytm, any UPI app', on: s.upiId },
+  { key: 'razorpay', cur: 'INR', label: 'Card, Netbanking, Wallet', hint: 'Secure checkout by Razorpay', on: s.razorpayUrl },
+];
+const preview = !all.some((m) => m.on); // nothing set up yet: show every option, disabled
+const methods = preview ? all : all.filter((m) => m.on);
+const curs = [...new Set(methods.map((m) => m.cur))];
+const startCur = curs.includes(s.currency) ? s.currency : curs[0];
+const price = { INR: s.priceINR, USD: s.priceUSD };
+const sym = { INR: '₹', USD: '$' };
+const tiers = [
+  { n: 1, name: 'A quick coffee' },
+  { n: 3, name: 'Fuel for a chapter' },
+  { n: 5, name: 'A day on the road' },
+];
+---
+<dialog class="support" id="support" aria-labelledby="support-title"
+  data-upi={s.upiId} data-razorpay={s.razorpayUrl} data-stripe={s.stripeUrl}
+  data-paypal={s.paypalMe} data-bmc={s.buyMeACoffeeUrl} data-name={s.author}
+  data-inr={s.priceINR} data-usd={s.priceUSD}>
+  <form method="dialog"><button class="x" aria-label="Close">×</button></form>
+
+  <div class="support-head">
+    <svg class="mug" viewBox="0 0 64 64" aria-hidden="true">
+      <path class="steam" d="M24 6c-3 4 3 6 0 10M32 4c-3 4 3 6 0 10M40 6c-3 4 3 6 0 10" />
+      <path class="cup" d="M12 24h36v14a16 16 0 0 1-16 16h-4a16 16 0 0 1-16-16z" />
+      <path class="handle" d="M48 28h4a7 7 0 0 1 0 14h-5" />
+    </svg>
+    <div>
+      <span class="kind">Support {s.author}</span>
+      <h3 id="support-title">Buy me a coffee</h3>
+    </div>
+  </div>
+  <p class="lead">No subscription, no account. Just a small thank-you that keeps the stories coming.</p>
+
+  {curs.length > 1 && (
+    <div class="seg" role="radiogroup" aria-label="Currency">
+      {curs.map((c) => (
+        <label><input type="radio" name="cur" value={c} checked={c === startCur} /><span>{sym[c]} {c}</span></label>
+      ))}
+    </div>
+  )}
+
+  <fieldset class="cups" data-cur={startCur}>
+    <legend class="sr-only">Choose an amount</legend>
+    {tiers.map((t, i) => (
+      <label>
+        <input type="radio" name="cups" value={t.n} checked={i === 1} />
+        <span>
+          <span class="count">☕ <small>×</small>{t.n}</span>
+          <span class="name">{t.name}</span>
+          <b class="price" data-n={t.n}>{sym[startCur]}{t.n * price[startCur]}</b>
+        </span>
+      </label>
+    ))}
+  </fieldset>
+
+  <label class="custom">
+    <span>Or choose your own</span>
+    <span class="field"><span class="sym">{sym[startCur]}</span><input type="number" name="custom" min="1" step="1" inputmode="numeric" placeholder="Any amount" /></span>
+  </label>
+
+  <div class="pay">
+    <p class="choose">Pay <b class="amount">{sym[startCur]}{3 * price[startCur]}</b> with</p>
+    <div class="methods">
+      {methods.map((m) => (
+        <button class="method" data-pay={m.key} data-cur={m.cur} hidden={m.cur !== startCur} disabled={preview}>
+          <span class="m-label">{m.label}</span><small>{m.hint}</small><span class="arrow" aria-hidden="true">→</span>
+        </button>
+      ))}
+    </div>
+  </div>
+  {preview
+    ? <p class="note">Preview only. Add a UPI ID or payment links in <a href="/admin/#/collections/settings">Site settings</a> to switch these on.</p>
+    : <p class="note">🔒 You finish paying on the provider's secure page. This site never sees your card details.</p>}
+</dialog>
+
+<script>
+  import { toast } from '../ui';
+
+  const dlg = document.getElementById('support') as HTMLDialogElement;
+  const cfg = dlg.dataset;
+  const SYM: Record<string, string> = { INR: '₹', USD: '$' };
+  const q = <T extends Element = HTMLInputElement>(sel: string) => dlg.querySelector<T>(sel);
+  const custom = q('[name="custom"]')!;
+
+  const cur = () => q('[name="cur"]:checked')?.value ?? q<HTMLElement>('.cups')!.dataset.cur!;
+  const unit = () => Number(cur() === 'INR' ? cfg.inr : cfg.usd);
+  const amount = () => {
+    const c = Math.floor(Number(custom.value));
+    return c > 0 ? c : Number(q('[name="cups"]:checked')?.value || 0) * unit();
+  };
+  const render = () => {
+    const c = cur(), sym = SYM[c];
+    dlg.querySelectorAll<HTMLElement>('.price').forEach((p) => (p.textContent = sym + Number(p.dataset.n) * unit()));
+    q<HTMLElement>('.sym')!.textContent = sym;
+    q<HTMLElement>('.amount')!.textContent = sym + amount();
+    dlg.querySelectorAll<HTMLElement>('[data-pay]').forEach((b) => (b.hidden = b.dataset.cur !== c));
+  };
+
+  dlg.addEventListener('input', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t.name === 'cups') {
+      custom.value = '';
+      q<SVGElement>('.mug')!.animate([{ transform: 'rotate(-8deg)' }, { transform: 'rotate(6deg)' }, { transform: 'none' }], 350);
+    }
+    if (t.name === 'custom') dlg.querySelectorAll<HTMLInputElement>('[name="cups"]').forEach((r) => (r.checked = false));
+    render();
+  });
+  document.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('[data-support]')) { e.preventDefault(); dlg.showModal(); }
+  });
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // click outside closes
+
+  dlg.querySelectorAll<HTMLButtonElement>('[data-pay]').forEach((b) =>
+    b.addEventListener('click', async () => {
+      const amt = amount();
+      if (!amt) return toast('Pick an amount first');
+      const open = (url: string) => window.open(url, '_blank', 'noopener');
+      switch (b.dataset.pay) {
+        case 'upi': {
+          const p = new URLSearchParams({ pa: cfg.upi!, pn: cfg.name!, am: String(amt), cu: 'INR', tn: 'Coffee for the stories' });
+          if (/Android|iPhone|iPad/i.test(navigator.userAgent)) location.href = `upi://pay?${p}`;
+          else {
+            await navigator.clipboard.writeText(cfg.upi!);
+            toast(`UPI ID ${cfg.upi} copied. Pay ₹${amt} from any UPI app on your phone.`);
+          }
+          return;
+        }
+        case 'paypal':
+          return open(`https://paypal.me/${encodeURIComponent(cfg.paypal!)}/${amt}USD`);
+        default: // Razorpay / Stripe / Buy Me a Coffee pages take the amount on their side
+          return open(cfg[b.dataset.pay!]!);
+      }
+    }),
+  );
+</script>

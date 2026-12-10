@@ -1,0 +1,16 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ytId, readMins } from './lib.js';
+
+test('ytId', () => {
+  const id = 'aBc_12-xYz9';
+  for (const s of [id, `https://www.youtube.com/watch?v=${id}&t=30`, `https://youtu.be/${id}?si=x`,
+    `https://youtube.com/shorts/${id}`, `https://www.youtube.com/embed/${id}`]) assert.equal(ytId(s), id, s);
+  assert.equal(ytId(''), undefined);
+  assert.equal(ytId('https://example.com/watch'), undefined);
+});
+
+test('readMins', () => {
+  assert.equal(readMins(''), 1);
+  assert.equal(readMins('word '.repeat(1000)), 5);
+});

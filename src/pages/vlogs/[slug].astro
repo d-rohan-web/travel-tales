@@ -1,0 +1,49 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Card from '../../components/Card.astro';
+import { fmtDate, ytId, hue, newest } from '../../lib.js';
+
+export async function getStaticPaths() {
+  const all = (await getCollection('vlogs')).sort(newest);
+  return all.map((entry) => ({ params: { slug: entry.id }, props: { entry, more: all.filter((v) => v !== entry).slice(0, 3) } }));
+}
+
+const { entry, more } = Astro.props;
+const d = entry.data;
+const vid = ytId(d.youtube);
+---
+<Base title={d.title} description={d.description} image={vid && `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`}>
+  <section class="wrap vlog">
+    <a class="back" href="/#vlogs">← All vlogs</a>
+    <div class="player media" style={`--h:${hue(d.title)}`}>
+      {vid ? (
+        <button class="yt" data-yt={vid} aria-label={`Play ${d.title}`}>
+          <img src={`https://i.ytimg.com/vi/${vid}/maxresdefault.jpg`} alt="" />
+          <span class="play"></span>
+        </button>
+      ) : (
+        <><span class="play" aria-hidden="true"></span><span class="ph">Paste a YouTube link for this vlog in the editor</span></>
+      )}
+    </div>
+    <div class="vlog-info">
+      <div>
+        <div class="meta">{d.location && <span>{d.location}</span>}<span>{fmtDate(d.date)}</span></div>
+        <h1>{d.title}</h1>
+        {d.description && <p class="blurb">{d.description}</p>}
+      </div>
+      <button class="btn btn-ghost" id="share-vlog" data-title={d.title}>Share</button>
+    </div>
+    {more.length > 0 && (
+      <>
+        <h2 class="section-title">More vlogs</h2>
+        <div class="feed">{more.map((item) => <Card item={item} />)}</div>
+      </>
+    )}
+  </section>
+  <script>
+    import { share } from '../../ui';
+    const b = document.getElementById('share-vlog')!;
+    b.addEventListener('click', () => share({ title: b.dataset.title!, url: location.href }));
+  </script>
+</Base>
