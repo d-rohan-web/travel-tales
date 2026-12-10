@@ -1,25 +1,30 @@
 ---
 // Reading tools for story and book pages. Works on the first `.prose` block on the page.
+import fs from 'node:fs';
 import settings from '../data/settings.json';
 const { title } = Astro.props;
+// Drop a Lottie animation (a walking character, side view, facing right) at public/walker.json
+// and the winding-road journey appears in the margin on wide screens.
+const hasWalker = fs.existsSync('public/walker.json');
 ---
-<!-- Reading progress: a little backpacker walks the road as you scroll -->
-<div class="trail" aria-hidden="true">
-  <div class="road"><div class="walked"></div></div>
-  <svg class="flag" viewBox="0 0 16 24"><path d="M3 23V2" /><path class="cloth" d="M3 2h11l-3 4 3 4H3z" /></svg>
-  <div class="walker">
-    <svg viewBox="0 0 24 32">
-      <rect class="pack" x="5.5" y="8.5" width="7" height="10" rx="2" />
-      <circle class="head" cx="13" cy="5" r="3.3" />
-      <path class="cap" d="M9.6 4.2a3.4 3.4 0 0 1 6.8 0h2" />
-      <path class="body" d="M12.5 8.8v10" />
-      <path class="arm a1" d="M12.5 11l3.5 5" />
-      <path class="arm a2" d="M12.5 11l-1.5 5.5" />
-      <path class="leg l1" d="M12.5 18.8v11" />
-      <path class="leg l2" d="M12.5 18.8v11" />
+<!-- Reading progress. Wide screens: a cartoon backpacker walks a winding road in the margin.
+     Narrow screens: a thin line at the top. -->
+<div class="progress" aria-hidden="true"></div>
+{hasWalker && (
+  <div class="journey" aria-hidden="true">
+    <svg class="road">
+      <defs>
+        <g id="pine"><path d="M0 -26 L11 -6 H5 L13 8 H-13 L-5 -6 H-11Z" /><rect x="-2" y="8" width="4" height="7" fill="#8a5a3a" /></g>
+      </defs>
+      <g class="scenery"></g>
+      <path class="asphalt" />
+      <path class="lane" />
+      <path class="walked" />
+      <g class="finish"><path class="pole" d="M0 0V-30" /><path class="cloth" d="M0 -30h16l-4 5 4 5H0z" /></g>
     </svg>
+    <div class="boy"></div>
   </div>
-</div>
+)}
 
 <aside class="rail" aria-label="Reading tools" data-title={title} data-site={settings.siteName} data-author={settings.author}>
   <button data-fs="-0.1" aria-label="Smaller text"><span class="aa">A</span></button>
@@ -80,25 +85,75 @@ const { title } = Astro.props;
     }),
   );
 
-  // ---- the walking traveller (reading progress) + remember position ----
-  const trail = document.querySelector<HTMLElement>('.trail')!;
+  // ---- reading progress: a character walking down a winding road (or a thin bar on narrow screens) ----
+  const bar = document.querySelector<HTMLElement>('.progress')!;
+  const journey = document.querySelector<HTMLElement>('.journey');
+  const road = journey?.querySelector<SVGSVGElement>('.road');
+  const asphalt = road?.querySelector<SVGPathElement>('.asphalt');
+  const boy = journey?.querySelector<HTMLElement>('.boy');
   const posKey = 'pos:' + page;
   const saved = parseFloat(localStorage[posKey]);
-  let last = 0, still: number | undefined;
+  let total = 0, last = 0, facing = 1, walked = 0, lastTop = root.scrollTop;
+  let step: ((distance: number) => void) | null = null;
+
+  // A serpentine road that fits the margin's height, with pines on the inside of each bend.
+  const build = () => {
+    if (!journey || !road || !asphalt) return;
+    const w = journey.clientWidth, h = journey.clientHeight;
+    if (!w || !h) return;
+    const cx = w / 2, amp = w / 2 - 24, top = 80, bottom = h - 40;
+    const n = Math.max(2, Math.round((bottom - top) / 190)), seg = (bottom - top) / n;
+    let d = `M${cx} ${top}`, trees = '';
+    for (let i = 0; i < n; i++) {
+      const y = top + i * seg, s = i % 2 ? -1 : 1;
+      d += ` C${cx + s * amp * 1.5} ${y + seg / 3} ${cx + s * amp * 1.5} ${y + (2 * seg) / 3} ${cx} ${y + seg}`;
+      trees += `<use href="#pine" transform="translate(${cx - s * amp * 0.55} ${y + seg / 2 + 4}) scale(${0.8 + (i % 3) * 0.15})"/>`;
+    }
+    road.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    road.querySelectorAll('.asphalt, .lane, .walked').forEach((p) => p.setAttribute('d', d));
+    road.querySelector('.scenery')!.innerHTML = trees;
+    road.querySelector('.finish')!.setAttribute('transform', `translate(${cx + 14} ${bottom + 2})`);
+    total = asphalt.getTotalLength();
+    road.style.setProperty('--len', String(total));
+    move();
+  };
+
   const move = () => {
     const p = maxScroll() > 0 ? Math.min(1, root.scrollTop / maxScroll()) : 0;
-    trail.style.setProperty('--p', String(p));
-    if (p !== last) trail.classList.toggle('back', p < last); // face the way he's going
-    trail.classList.toggle('done', p > 0.995);
+    bar.style.transform = `scaleX(${p})`;
+    if (total && asphalt && boy && road) {
+      const L = total * p, pt = asphalt.getPointAtLength(L), next = asphalt.getPointAtLength(Math.min(total, L + 3));
+      const dx = (next.x - pt.x) * (p < last ? -1 : 1); // walking back up the road when scrolling up
+      if (Math.abs(dx) > 0.4) facing = dx > 0 ? 1 : -1;
+      boy.style.transform = `translate(${pt.x}px, ${pt.y}px) scaleX(${facing})`;
+      road.style.setProperty('--walked', String(total - L));
+    }
+    journey?.classList.toggle('done', p > 0.995);
     last = p;
     return p;
   };
-  move();
+
+  if (journey && boy && getComputedStyle(journey).display !== 'none') {
+    new ResizeObserver(build).observe(journey);
+    // Load the player only when the journey is actually shown (wide screens).
+    Promise.all([import('lottie-web/build/player/lottie_light'), fetch('/walker.json').then((r) => r.json())])
+      .then(([{ default: lottie }, animationData]) => {
+        const anim = lottie.loadAnimation({
+          container: boy, renderer: 'svg', loop: true, autoplay: false, animationData,
+          rendererSettings: { preserveAspectRatio: 'xMidYMax meet' },
+        });
+        // The walk cycle advances with the distance scrolled: scroll faster, walk faster; stop, he stops.
+        step = (dist) => anim.goToAndStop(Math.floor(dist / 5) % Math.max(1, Math.floor(anim.totalFrames)), true);
+        step(0);
+      })
+      .catch(() => journey.remove());
+  }
+
   addEventListener('scroll', () => {
     const p = move();
-    trail.classList.add('walking'); // legs move only while scrolling
-    clearTimeout(still);
-    still = window.setTimeout(() => trail.classList.remove('walking'), 220);
+    walked += Math.abs(root.scrollTop - lastTop);
+    lastTop = root.scrollTop;
+    step?.(walked);
     localStorage[posKey] = p.toFixed(3);
     menu.hidden = true;
   }, { passive: true });
